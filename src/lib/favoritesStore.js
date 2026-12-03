@@ -76,8 +76,8 @@ export async function removeFavorite(estId) {
 export async function toggleFavorite(estId) {
 	const ids = get(favoriteIds);
 	const on = !ids.has(estId);
-	await (on ? addFavorite(estId) : removeFavorite(estId));
-	track('favorite_toggled', { est_id: estId, on });
+	// A failed write changes nothing, so it isn't a toggle
+	if (await (on ? addFavorite(estId) : removeFavorite(estId))) track('favorite_toggled', { est_id: estId, on });
 	return on;
 }
 

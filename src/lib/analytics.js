@@ -7,6 +7,33 @@ import { browser } from '$app/environment';
 const KEY = import.meta.env.VITE_POSTHOG_KEY;
 let ready = false;
 
+// Auth email links carry single-use credentials in the query (/auth/confirm,
+// /reset-password) or, in Supabase's implicit flow, the hash
+const SECRET_PARAMS = ['token_hash', 'token', 'code', 'access_token', 'refresh_token', 'error_description'];
+
+/** A URL with its credentials removed; anything that isn't a URL comes back untouched. */
+function scrubUrl(value) {
+  if (typeof value !== 'string' || !/^https?:\/\//.test(value)) return value;
+  try {
+    const url = new URL(value);
+    SECRET_PARAMS.forEach((p) => url.searchParams.delete(p));
+    url.hash = '';
+    return url.toString();
+  } catch {
+    return value;
+  }
+}
+
+/** before_send: scrub every URL-valued property, including the person's $initial_* ones. */
+export function scrubEvent(event) {
+  if (!event) return event;
+  for (const bag of [event.properties, event.$set, event.$set_once]) {
+    if (!bag) continue;
+    for (const [k, v] of Object.entries(bag)) bag[k] = scrubUrl(v);
+  }
+  return event;
+}
+
 export function initAnalytics() {
   if (!browser || !KEY || ready) return;
   posthog.init(KEY, {
@@ -16,7 +43,9 @@ export function initAnalytics() {
     capture_pageleave: true,
     person_profiles: 'identified_only',
     capture_exceptions: true,
-    disable_session_recording: true
+    disable_session_recording: true,
+    disable_capture_url_hashes: true,
+    before_send: scrubEvent
   });
   // Vercel fills VITE_VERCEL_ENV: production, preview (staging included) or development
   posthog.register({ env: import.meta.env.VITE_VERCEL_ENV || import.meta.env.MODE });
