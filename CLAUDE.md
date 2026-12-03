@@ -29,6 +29,7 @@ Full detail in `docs/DEPLOYMENT.md`.
 - `pnpm test` - Run unit tests (vitest)
 - `pnpm test:watch` - Run tests in watch mode
 - `pnpm eval` - Run the concierge golden set (needs `ANTHROPIC_API_KEY`; `--limit`, `--category`, `--judge`, `--matrix`, `--local`). With `LANGSMITH_API_KEY` it syncs the golden file to the LangSmith dataset and runs each config as an experiment
+- `pnpm posthog:dashboard` - Create or update the PostHog dashboard from `scripts/posthog-dashboard.js` (needs `POSTHOG_PERSONAL_API_KEY`/`POSTHOG_PROJECT_ID`; see `docs/MONITORING.md`)
 - `pnpm eval:sync` - Sync `evals/golden/concierge.jsonl` to the LangSmith dataset without running anything
 - `pnpm agent:chat` - Concierge REPL against the eval fixture (`--fan` signs in a user with favorites)
 - `pnpm eval:fixture` - Refresh `evals/fixtures/sites_snapshot.json` from Supabase

@@ -41,8 +41,14 @@ Session recording is off (`disable_session_recording`); flip it on in
 
 ## Dashboard
 
-Built by hand in PostHog → Dashboards → New. All insights filtered to
-`env = production`.
+Built in code: `pnpm posthog:dashboard` (`scripts/posthog-dashboard.js`)
+creates or updates the "CartoTaco" dashboard, matching charts by name, so
+change a chart there and re-run rather than editing it in PostHog. Charts
+removed from the script stay on the dashboard until deleted by hand. Needs in
+`.env` (local only, never Vercel): `POSTHOG_PERSONAL_API_KEY` (a personal key,
+a real secret, scopes `dashboard:write` + `insight:write`, plus `query:read`
+to dry-run every chart before saving) and `POSTHOG_PROJECT_ID`. All charts are
+filtered to `env = production`.
 
 **Usage**
 - Active users: Trends, `$pageview`, unique users, three series at daily / weekly / monthly active (DAU/WAU/MAU)
