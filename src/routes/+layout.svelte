@@ -5,7 +5,8 @@
 	import { loadFavorites } from '$lib/favoritesStore.js';
 	import { loadUserVibeVotes } from '$lib/vibeVotesStore.js';
 	import { loadSalsaFavorites } from '$lib/salsaFavoritesStore.js';
-	import { isAuthenticated } from '$lib/authStore.js';
+	import { isAuthenticated, authStore } from '$lib/authStore.js';
+	import { initAnalytics, identify } from '$lib/analytics.js';
 	import { initializeStores } from '$lib/stores.js';
 	import '../app.css';
 	import Header from '$lib/../components/Header.svelte';
@@ -17,6 +18,9 @@
 	$: isMapPage = $page.url.pathname === '/';
 
 	onMount(() => {
+		initAnalytics();
+		analyticsReady = true;
+
 		// Initialize data stores
 		initializeStores();
 
@@ -60,6 +64,10 @@
 		loadUserVibeVotes();
 		loadSalsaFavorites();
 	}
+
+	// Wait for the session to restore, or a reload would read as a sign-out
+	let analyticsReady = false;
+	$: if (analyticsReady && !$authStore.loading) identify($authStore.user?.id);
 </script>
 
 <div class="app">

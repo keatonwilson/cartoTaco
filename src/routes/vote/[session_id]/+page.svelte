@@ -1,6 +1,7 @@
 <script>
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
+  import { track } from '$lib/analytics.js';
   import { browser } from '$app/environment';
   import { onMount, onDestroy } from 'svelte';
   import { processedTacoData, isLoading } from '$lib/stores.js';
@@ -114,6 +115,7 @@
 
     // Mark as voted in localStorage
     localStorage.setItem(`summit_voted_${sessionId}`, '1');
+    track('summit_voted', { spots: rows.length });
     submitting = false;
     await loadVotes();
   }

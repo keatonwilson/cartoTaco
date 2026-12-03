@@ -4,6 +4,7 @@
 import { createSupabaseServerClient, getSession } from '$lib/auth';
 import { redirect } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
+import { captureException } from '$lib/server/analytics.js';
 
 // ponytail: LangChain and LangSmith read process.env, which Vite's dev server
 // doesn't fill from .env (Vercel does). Copy the concierge's keys across.
@@ -52,4 +53,10 @@ export async function handle({ event, resolve }) {
   }
 
   return resolve(event);
+}
+
+/** Unexpected server errors go to PostHog's error tracking; 404s for unknown routes don't. */
+export async function handleError({ error, event, status }) {
+  console.error(error);
+  if (status >= 500) await captureException(error, event.locals.session?.user?.id);
 }

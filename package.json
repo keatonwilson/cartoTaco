@@ -42,6 +42,8 @@
 		"langsmith": "^0.11.1",
 		"mapbox-gl": "^3.4.0",
 		"phosphor-svelte": "^2.0.1",
+		"posthog-js": "^1.456.6",
+		"posthog-node": "^6.3.0",
 		"svelte-dnd-action": "^0.9.69",
 		"zod": "^4.6.7"
 	}
