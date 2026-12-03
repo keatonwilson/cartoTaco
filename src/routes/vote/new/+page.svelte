@@ -1,5 +1,6 @@
 <script>
   import { goto } from '$app/navigation';
+  import { track } from '$lib/analytics.js';
   import { browser } from '$app/environment';
   import { page } from '$app/stores';
   import { processedTacoData, isLoading } from '$lib/stores.js';
@@ -68,6 +69,7 @@
 
     // Persist creator token so this browser can close the session
     localStorage.setItem(`summit_creator_${data.id}`, creatorToken);
+    track('summit_created', { spots: siteIds.length });
     goto(`/vote/${data.id}`);
   }
 </script>

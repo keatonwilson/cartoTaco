@@ -12,6 +12,9 @@ vi.mock('$lib/server/agent/concierge.js', () => ({
 vi.mock('$lib/server/agent/models.js', () => ({ DEFAULT_MODELS: { escalation: 'sonnet' } }));
 const createFeedback = vi.fn(async () => ({}));
 vi.mock('langsmith', () => ({ Client: class { createFeedback(...a) { return createFeedback(...a); } } }));
+vi.mock('$lib/server/agent/prompt.js', () => ({ PROMPT_VERSION: 'vT' }));
+const capture = vi.fn(async () => {});
+vi.mock('$lib/server/analytics.js', () => ({ capture: (...a) => capture(...a) }));
 
 import { POST } from './+server.js';
 import { env } from '$env/dynamic/private';
@@ -35,7 +38,7 @@ const result = { reply: 'ok', actions: [], tier: 't2', run_id: 'r1', cost: 0.002
 const ran = async (a) => { a.calls.push(call); return { ...result, calls: a.calls }; };
 
 describe('POST /api/agent', () => {
-  beforeEach(() => { runConcierge.mockReset().mockImplementation(ran); });
+  beforeEach(() => { runConcierge.mockReset().mockImplementation(ran); capture.mockClear(); });
 
   it('needs a session', async () => {
     await expect(post({ query: 'hi' }, { supabase: fakeSupabase(), session: null })).rejects.toMatchObject({ status: 401 });
@@ -66,6 +69,12 @@ describe('POST /api/agent', () => {
     expect(supabase.rpc).toHaveBeenCalledWith('record_ai_usage',
       { p_input_tokens: 300, p_output_tokens: 40, p_escalated: false, p_cost_usd: 0.002 });
     expect(flush).toHaveBeenCalled(); // the trace is sent before the function can freeze
+    const [who, event, props] = capture.mock.calls[0];
+    expect([who, event]).toEqual(['u1', 'concierge_request']);
+    expect(props).toMatchObject({ tier: 't2', input_tokens: 300, output_tokens: 40, cost_usd: 0.002,
+      escalated: false, rules_only: null, calls: 1, kb_misses: 0, run_id: 'r1', prompt_version: 'vT' });
+    // Numbers for the dashboard; the conversation itself stays in LangSmith
+    expect(JSON.stringify(props)).not.toContain('salsas at apson');
   });
 
   it('goes rules-only over budget or when usage can’t be read', async () => {
@@ -84,6 +93,7 @@ describe('POST /api/agent', () => {
     expect(runConcierge.mock.calls[1][0].rulesOnly).toBe('unavailable');
     expect(res.status).toBe(200);
     expect(supabase.rpc).toHaveBeenCalledWith('record_ai_usage', expect.objectContaining({ p_input_tokens: 300 }));
+    expect(capture.mock.calls[0][2]).toMatchObject({ rules_only: 'unavailable', input_tokens: 300 });
   });
 
   it('reports each food the knowledgebase had no entry for once, as kb_miss feedback', async () => {

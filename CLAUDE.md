@@ -29,6 +29,7 @@ Full detail in `docs/DEPLOYMENT.md`.
 - `pnpm test` - Run unit tests (vitest)
 - `pnpm test:watch` - Run tests in watch mode
 - `pnpm eval` - Run the concierge golden set (needs `ANTHROPIC_API_KEY`; `--limit`, `--category`, `--judge`, `--matrix`, `--local`). With `LANGSMITH_API_KEY` it syncs the golden file to the LangSmith dataset and runs each config as an experiment
+- `pnpm posthog:dashboard` - Create or update the PostHog dashboard from `scripts/posthog-dashboard.js` (needs `POSTHOG_PERSONAL_API_KEY`/`POSTHOG_PROJECT_ID`; see `docs/MONITORING.md`)
 - `pnpm eval:sync` - Sync `evals/golden/concierge.jsonl` to the LangSmith dataset without running anything
 - `pnpm agent:chat` - Concierge REPL against the eval fixture (`--fan` signs in a user with favorites)
 - `pnpm eval:fixture` - Refresh `evals/fixtures/sites_snapshot.json` from Supabase
@@ -371,6 +372,7 @@ and `flyToSite()`.
 - `src/lib/deviceDetection.js` - Responsive device type detection (mobile/tablet/desktop)
 - `src/lib/supabaseBrowser.js` - Browser-side Supabase client using `@supabase/ssr` `createBrowserClient` with cookie support; exports `supabaseBrowser` client and `getAuthenticatedUser()` helper
 - `src/lib/profiles.js` - Profiles CRUD: `getOwnProfile()`, `getProfileByUsername()`, `updateProfile()`, `uploadAvatar()`. Public reads use only safe columns (no email). Avatar uploads write to `avatars/<user_id>/avatar.{ext}` and bust browser cache via `?t=` query param.
+- `src/lib/analytics.js` - PostHog in the browser: `initAnalytics()` (root layout), `track(event, props)`, `identify(userId)` (Supabase uuid only, never email; reset on sign-out). No-ops without `VITE_POSTHOG_KEY`. `src/lib/server/analytics.js` is the server side: `capture()` (the per-request `concierge_request` and `concierge_feedback` events, numbers only, the text stays in LangSmith) and `captureException()` (from `handleError` in `hooks.server.js`, 5xx only); both await the upload, since Vercel freezes the function after the response. New feature events go in the store function, not the component, so every caller counts. Event list and dashboard in `docs/MONITORING.md`
 - `src/lib/toastStore.js` - Tiny non-blocking notification store with `toast.success/error/info()` helpers. Rendered by `<ToastHost />` mounted once in `+layout.svelte`.
 
 ## Component Organization
@@ -512,4 +514,5 @@ Detailed feature documentation in docs/:
 - `IMPROVEMENTS.md` - Roadmap and planned features
 - `UNVETTED_SPOTS_PLAN.md` - Pending/unvetted spots plan (shipped in this repo; scraping pipeline lives in `cartoTacoMenuExtract`)
 - `USER_SUBMISSIONS.md` - Location submission design and the manual approval process
+- `MONITORING.md` - PostHog setup, every event sent, and how the dashboard (usage, features, concierge health, errors) is built
 - `AI_CONCIERGE_PLAN.md` - Cost-first AI concierge: tiered router (rules → Haiku router → Haiku agent → Sonnet escalation) on LangChain/LangGraph, LangSmith tracing, golden-dataset evals. Phase 1 (search/intent/voice) shipped; phase 2 harness and phase 3 chat built

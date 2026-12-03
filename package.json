@@ -14,7 +14,8 @@
 		"agent:chat": "node --env-file-if-exists=.env evals/chat.js",
 		"eval:fixture": "node --env-file-if-exists=.env evals/refresh-fixture.js",
 		"eval:kb-fixture": "sh -c 'case \"$0\" in kb-*) ;; *) echo \"usage: pnpm eval:kb-fixture kb-YYYY.MM.DD\" >&2; exit 1;; esac; t=$(mktemp -d) && gh release download \"$0\" -R keatonwilson/cocina -p \"*.jsonl\" -D \"$t\" && rm -f evals/fixtures/kb-*.jsonl && mv \"$t\"/*.jsonl evals/fixtures/'",
-		"eval:sync": "node --env-file-if-exists=.env evals/sync-dataset.js"
+		"eval:sync": "node --env-file-if-exists=.env evals/sync-dataset.js",
+		"posthog:dashboard": "node --env-file-if-exists=.env scripts/posthog-dashboard.js"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-vercel": "^5.10.3",
@@ -42,6 +43,8 @@
 		"langsmith": "^0.11.1",
 		"mapbox-gl": "^3.4.0",
 		"phosphor-svelte": "^2.0.1",
+		"posthog-js": "^1.456.6",
+		"posthog-node": "^6.3.0",
 		"svelte-dnd-action": "^0.9.69",
 		"zod": "^4.6.7"
 	}

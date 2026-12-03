@@ -9,6 +9,8 @@ import { runConcierge, traceClient } from '$lib/server/agent/concierge.js';
 import { DEFAULT_MODELS } from '$lib/server/agent/models.js';
 import { getCatalog } from '$lib/server/catalog.js';
 import { getKb } from '$lib/server/kb.js';
+import { PROMPT_VERSION } from '$lib/server/agent/prompt.js';
+import { capture } from '$lib/server/analytics.js';
 import { Client } from 'langsmith';
 
 export const config = { maxDuration: 60 };
@@ -46,6 +48,7 @@ export async function POST({ request, locals }) {
 
   const input = parseBody(await request.json().catch(() => null));
   if (!input) throw error(400, `Send a query of 1–${MAX_QUERY} characters`);
+  const started = Date.now();
 
   // Both favorites tables are own-rows-only under RLS
   const [catalog, kb, favorites, salsas, over] = await Promise.all([
@@ -65,20 +68,28 @@ export async function POST({ request, locals }) {
   const args = { ...input, catalog, kb, user, calls, rulesOnly: over ? 'budget' : false };
 
   let result;
+  let fellBack = false;
   try {
     result = await runConcierge(args);
   } catch (err) {
     console.error('concierge failed, answering from rules', err);
+    fellBack = true;
     result = await runConcierge({ ...args, calls: [], rulesOnly: 'unavailable' });
   }
 
+  const sum = (k) => calls.reduce((n, c) => n + (c.usage?.[k] ?? 0), 0);
+  const usage = {
+    input_tokens: sum('input_tokens'),
+    output_tokens: sum('output_tokens'),
+    escalated: calls.some((c) => c.model === DEFAULT_MODELS.escalation),
+    cost_usd: calls.reduce((n, c) => n + c.cost, 0)
+  };
   if (calls.length) {
-    const sum = (k) => calls.reduce((n, c) => n + (c.usage?.[k] ?? 0), 0);
     const { error: err } = await supabase.rpc('record_ai_usage', {
-      p_input_tokens: sum('input_tokens'),
-      p_output_tokens: sum('output_tokens'),
-      p_escalated: calls.some((c) => c.model === DEFAULT_MODELS.escalation),
-      p_cost_usd: calls.reduce((n, c) => n + c.cost, 0)
+      p_input_tokens: usage.input_tokens,
+      p_output_tokens: usage.output_tokens,
+      p_escalated: usage.escalated,
+      p_cost_usd: usage.cost_usd
     });
     if (err) console.error('record_ai_usage', err.message);
   }
@@ -94,8 +105,24 @@ export async function POST({ request, locals }) {
   }
 
   // Traces left `pending` with no output (#92): the closing update was still queued when the
-  // function froze. Waiting here costs one batch send, after the reply is already built
-  await traceClient.awaitPendingTraceBatches().catch((err) => console.error('trace flush', err.message));
+  // function froze. Waiting here costs one batch send, after the reply is already built.
+  // The dashboard's summary goes out alongside: numbers only, the text stays in LangSmith
+  await Promise.all([
+    traceClient.awaitPendingTraceBatches().catch((err) => console.error('trace flush', err.message)),
+    capture(session.user.id, 'concierge_request', {
+      ...usage,
+      tier: result.tier,
+      intent: result.route?.intent ?? null,
+      escalation_reason: result.escalation_reason ?? null,
+      rules_only: fellBack ? 'unavailable' : over ? 'budget' : null,
+      calls: calls.length,
+      latency_ms: Date.now() - started,
+      kb_misses: misses.size,
+      action_types: result.actions.map((a) => a.type),
+      run_id: result.run_id ?? null,
+      prompt_version: PROMPT_VERSION
+    })
+  ]);
 
   return json({ reply: result.reply, actions: result.actions, tier: result.tier, run_id: result.run_id ?? null });
 }

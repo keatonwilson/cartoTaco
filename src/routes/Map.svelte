@@ -44,6 +44,7 @@
 	import ComparisonTray from '../components/ComparisonTray.svelte';
 	import { comparisonActive, addToComparison } from '../lib/comparisonStore.js';
 	import { effectiveTheme, getMapboxStyle } from '$lib/theme.js';
+	import { track } from '$lib/analytics.js';
 	import {
 		trailModeActive,
 		trailStops,
@@ -298,6 +299,7 @@
 		if (typeof window === 'undefined' || id === urlSpotId) return;
 		const previous = urlSpotId;
 		urlSpotId = id;
+		if (id !== null) track('spot_opened', { est_id: id });
 		try {
 			if (id !== null && previous === null) {
 				pushState(spotUrl(id), { spotId: id });

@@ -7,6 +7,7 @@
   import { onDestroy, tick } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { goto } from '$app/navigation';
+  import { track } from '$lib/analytics.js';
   import { page } from '$app/stores';
   import { browser } from '$app/environment';
   import MagnifyingGlass from 'phosphor-svelte/lib/MagnifyingGlass';
@@ -147,6 +148,8 @@
 
   // ── Acting on a row ──
   function choose(row) {
+    // The match field, never the query text
+    track('search_selected', { kind: row.kind, field: row.matchedOn?.field ?? null });
     if (row.kind === 'filter') applyFilters();
     else openSpot(row.site);
   }

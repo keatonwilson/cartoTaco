@@ -2,7 +2,8 @@
  * Trail store - Reactive state management for the Taco Trail Builder feature
  */
 
-import { writable, derived } from 'svelte/store';
+import { writable, derived, get } from 'svelte/store';
+import { track } from './analytics.js';
 
 // Is trail mode currently active?
 export const trailModeActive = writable(false);
@@ -24,12 +25,14 @@ export const trailStopCount = derived(trailStops, ($stops) => $stops.length);
  */
 export function enterTrailMode() {
 	trailModeActive.set(true);
+	track('trail_started');
 }
 
 /**
  * Exit trail mode and reset all trail state
  */
 export function exitTrailMode() {
+	track('trail_ended', { stops: get(trailStops).length, mode: get(trailTransportMode) });
 	trailModeActive.set(false);
 	trailStops.set([]);
 	trailRoute.set(null);
