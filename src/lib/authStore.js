@@ -4,6 +4,7 @@
 import { writable, derived } from 'svelte/store';
 import { supabaseBrowser } from './supabaseBrowser';
 import { browser } from '$app/environment';
+import { track } from './analytics.js';
 
 /**
  * Create auth store with user, session, loading, and error state
@@ -64,6 +65,8 @@ export async function signUp(email, password, metadata = {}) {
     }
 
     authStore.setAuth(data.user, data.session);
+    // An already-registered email comes back as a user with no identities: not a new account
+    if (data.user?.identities?.length) track('signed_up');
     return { user: data.user, session: data.session, error: null };
   } catch (error) {
     authStore.setError(error.message);
