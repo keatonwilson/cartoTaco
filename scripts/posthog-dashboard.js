@@ -53,6 +53,18 @@ const INSIGHTS = [
     ev('$pageview', { name: 'WAU', math: 'weekly_active' }),
     ev('$pageview', { name: 'MAU', math: 'monthly_active' })
   ], { from: '-90d' }) },
+  { name: 'Total unique users (all time)', query: sql(`
+    select count(distinct person_id) as users from events where properties.env = 'production'`) },
+  // From the nightly data-health job; the true total, since PostHog only knows accounts that signed in since launch
+  { name: 'Accounts', query: trends([
+    ev('account_counts', { name: 'Total', math: 'max', math_property: 'total' }),
+    ev('account_counts', { name: 'Confirmed', math: 'max', math_property: 'confirmed' })
+  ], { from: '-180d' }) },
+  { name: 'Sign-ups per week', query: trends([ev('signed_up', { math: 'total' })], { interval: 'week', from: '-180d' }) },
+  { name: 'Funnel: visit → sign up → favorite', query: { kind: 'InsightVizNode', source: {
+    kind: 'FunnelsQuery', series: [ev('$pageview'), ev('signed_up'), ev('favorite_toggled')],
+    dateRange: { date_from: '-90d' }, properties: PROD,
+    funnelsFilter: { funnelWindowInterval: 14, funnelWindowIntervalUnit: 'day' } } } },
   { name: 'Lifecycle (weekly)', query: { kind: 'InsightVizNode', source: {
     kind: 'LifecycleQuery', series: [ev('$pageview')], interval: 'week',
     dateRange: { date_from: '-90d' }, properties: PROD } } },
