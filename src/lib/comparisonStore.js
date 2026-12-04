@@ -2,6 +2,7 @@
 // Manages spot comparison state (select up to 3 sites for side-by-side comparison)
 
 import { writable, derived } from 'svelte/store';
+import { track } from './analytics.js';
 
 const MAX_COMPARE = 3;
 
@@ -20,6 +21,7 @@ export function addToComparison(site) {
 		return [...sites, site];
 	});
 	comparisonActive.set(true);
+	track('compare_added', { est_id: site.est_id });
 }
 
 // Remove a site by est_id

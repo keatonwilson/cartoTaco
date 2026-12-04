@@ -6,6 +6,7 @@ import { writable, derived } from 'svelte/store';
 import { isAuthenticated } from './authStore';
 import { getFavoriteIds, addFavorite as addFav, removeFavorite as removeFav } from './favorites';
 import { get } from 'svelte/store';
+import { track } from './analytics.js';
 
 // Store for favorite establishment IDs
 export const favoriteIds = writable(new Set());
@@ -74,13 +75,10 @@ export async function removeFavorite(estId) {
  */
 export async function toggleFavorite(estId) {
 	const ids = get(favoriteIds);
-	if (ids.has(estId)) {
-		await removeFavorite(estId);
-		return false;
-	} else {
-		await addFavorite(estId);
-		return true;
-	}
+	const on = !ids.has(estId);
+	// A failed write changes nothing, so it isn't a toggle
+	if (await (on ? addFavorite(estId) : removeFavorite(estId))) track('favorite_toggled', { est_id: estId, on });
+	return on;
 }
 
 /**

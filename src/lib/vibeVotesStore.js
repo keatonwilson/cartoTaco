@@ -5,6 +5,7 @@
 
 import { writable, get } from 'svelte/store';
 import { isAuthenticated } from './authStore';
+import { track } from './analytics.js';
 import {
 	addVibeVote as addVote,
 	removeVibeVote as removeVote,
@@ -97,6 +98,7 @@ export async function toggleVibeVote(estId, dimension) {
 		bumpCount(estId, dimension, wasVoted ? 1 : -1);
 		return wasVoted;
 	}
+	track('vibe_voted', { est_id: estId, dimension, on: !wasVoted });
 	return !wasVoted;
 }
 

@@ -9,6 +9,7 @@ import { writable, derived, get } from 'svelte/store';
 import { isAuthenticated } from './authStore';
 import { supabaseBrowser, getAuthenticatedUser } from './supabaseBrowser';
 import { toast } from './toastStore';
+import { track } from './analytics.js';
 
 const STYLE_COLUMNS = 'id, slug, name, palette, heat_min, heat_max, smoke, acid, sweet, chunk, rich';
 
@@ -63,6 +64,7 @@ export async function toggleSalsaFavorite(style) {
 	favoriteSalsas.set(favourited ? [style, ...before] : before.filter((s) => s.slug !== style.slug));
 	try {
 		await writeFavorite(style, favourited);
+		track('salsa_favorite_toggled', { slug: style.slug, on: favourited });
 		return favourited;
 	} catch (error) {
 		console.error('Error saving salsa favorite:', error);
