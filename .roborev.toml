@@ -1,0 +1,18 @@
+# roborev reviews every commit. Unset keys use the global defaults.
+agent = 'claude-code'
+exclude_patterns = ['pnpm-lock.yaml', 'evals/fixtures/**']
+
+review_guidelines = """
+CartoTaco is a public SvelteKit + Supabase map app. Merging to staging or main deploys and applies migrations.
+- Flag any migration that loses data, edits an already-applied migration, rebuilds sites_complete
+  without matching schema/sites_complete_view.sql, or adds a table without RLS.
+- Flag any path where the anon or authenticated role could read or write another user's rows,
+  and any service role key or other secret reaching client code.
+- /api/agent must stay signed-in only, within the daily budget, and failing closed outside dev.
+- Public endpoints must not expose user data or ids.
+- Map-facing code must filter through hasValidCoordinates(); opening hours use Tucson time.
+- Pending and closed spots are excluded from stats, recommendations and Open Now.
+- Simplicity is a goal. Don't ask for abstractions or config the code doesn't need yet; don't flag
+  `ponytail:` or `shortcut:` comments unless their ceiling is already hit.
+- Prioritise correctness, data loss and security over style.
+"""
