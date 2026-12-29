@@ -14,6 +14,14 @@ concierge event carries the `run_id` that opens its trace.
 
 Without the key nothing is sent: dev, tests and CI stay silent.
 
+The landing page (cartotaco.com, the `cartoTaco_site` repo) reports to the same
+project. Set `PUBLIC_POSTHOG_KEY` (the same `phc_` key) in its Cloudflare Pages
+build variables and redeploy. Its events carry `surface = site`; app events have
+no `surface`, and app charts exclude the site. It sends `$pageview`,
+`$pageleave`, `$autocapture`, `$exception` and `app_link_clicked` (`to`: the app
+path). The two domains don't share a cookie, so a visitor counts once on each and
+there is no cross-domain funnel.
+
 ## What's sent
 
 Every event has an `env` property (`production`, `preview`, `development`).
@@ -60,6 +68,9 @@ filtered to `env = production`.
 - Total unique users: distinct people since launch. Counts browsers, not humans: two devices or cleared cookies count twice
 - Accounts: total and confirmed, nightly from `auth.users`, the true count including accounts from before analytics
 - Sign-ups per week, and the funnel visit → `signed_up` → `favorite_toggled` (14-day window)
+
+**Landing page**
+- Visitors, referrers, clicks through to the app, and app visitors referred by cartotaco.com
 
 **Features**
 - Trends, total count, one series per feature event above, weekly

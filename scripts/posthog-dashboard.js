@@ -26,16 +26,20 @@ async function api(method, path, body) {
 }
 
 // ── Query builders ──
-const PROD = [{ key: 'env', value: ['production'], operator: 'exact', type: 'event' }];
+// The landing page (cartoTaco_site) reports to the same project with surface = 'site';
+// app events carry no surface.
+const prop = (key, value, operator = 'exact') => ({ key, value: [value], operator, type: 'event' });
+const APP = [prop('env', 'production'), prop('surface', 'site', 'is_not')];
+const SITE = [prop('env', 'production'), prop('surface', 'site')];
 const ev = (event, extra = {}) => ({ kind: 'EventsNode', event, name: event, ...extra });
-const trends = (series, { interval = 'day', from = '-30d', breakdown, display, formula } = {}) => ({
+const trends = (series, { interval = 'day', from = '-30d', breakdown, display, formula, where = APP } = {}) => ({
   kind: 'InsightVizNode',
   source: {
     kind: 'TrendsQuery',
     series,
     interval,
     dateRange: { date_from: from },
-    properties: PROD,
+    properties: where,
     ...(breakdown && { breakdownFilter: { breakdown, breakdown_type: 'event' } }),
     trendsFilter: { ...(display && { display }), ...(formula && { formula }) }
   }
@@ -54,7 +58,7 @@ const INSIGHTS = [
     ev('$pageview', { name: 'MAU', math: 'monthly_active' })
   ], { from: '-90d' }) },
   { name: 'Total unique users (all time)', query: sql(`
-    select count(distinct person_id) as users from events where properties.env = 'production'`) },
+    select count(distinct person_id) as users from events where properties.env = 'production' and coalesce(properties.surface, '') != 'site'`) },
   // From the nightly data-health job; the true total, since PostHog only knows accounts that signed in since launch
   { name: 'Accounts', query: trends([
     ev('account_counts', { name: 'Total', math: 'max', math_property: 'total' }),
@@ -63,13 +67,13 @@ const INSIGHTS = [
   { name: 'Sign-ups per week', query: trends([ev('signed_up', { math: 'total' })], { interval: 'week', from: '-180d' }) },
   { name: 'Funnel: visit → sign up → favorite', query: { kind: 'InsightVizNode', source: {
     kind: 'FunnelsQuery', series: [ev('$pageview'), ev('signed_up'), ev('favorite_toggled')],
-    dateRange: { date_from: '-90d' }, properties: PROD,
+    dateRange: { date_from: '-90d' }, properties: APP,
     funnelsFilter: { funnelWindowInterval: 14, funnelWindowIntervalUnit: 'day' } } } },
   { name: 'Lifecycle (weekly)', query: { kind: 'InsightVizNode', source: {
     kind: 'LifecycleQuery', series: [ev('$pageview')], interval: 'week',
-    dateRange: { date_from: '-90d' }, properties: PROD } } },
+    dateRange: { date_from: '-90d' }, properties: APP } } },
   { name: 'Weekly retention', query: { kind: 'InsightVizNode', source: {
-    kind: 'RetentionQuery', properties: PROD, dateRange: { date_from: '-8w' },
+    kind: 'RetentionQuery', properties: APP, dateRange: { date_from: '-8w' },
     retentionFilter: {
       targetEntity: { id: '$pageview', type: 'events' }, returningEntity: { id: '$pageview', type: 'events' },
       period: 'Week', totalIntervals: 8, retentionType: 'retention_first_time'
@@ -80,15 +84,23 @@ const INSIGHTS = [
     select toStartOfWeek(start) as week, round(median(dateDiff('second', start, finish)) / 60, 1) as median_minutes,
       count() as sessions
     from (select $session_id, min(timestamp) as start, max(timestamp) as finish from events
-          where properties.env = 'production' and timestamp > now() - interval 90 day and $session_id != ''
+          where properties.env = 'production' and coalesce(properties.surface, '') != 'site' and timestamp > now() - interval 90 day and $session_id != ''
           group by $session_id)
     group by week order by week desc`) },
+  // Landing page (cartotaco.com)
+  { name: 'Site visitors', query: trends([ev('$pageview', { math: 'dau' })], { from: '-90d', where: SITE }) },
+  { name: 'Site referrers', query: trends([ev('$pageview', { math: 'total' })],
+    { breakdown: '$referring_domain', display: 'ActionsTable', where: SITE }) },
+  { name: 'Site → app clicks', query: trends([ev('app_link_clicked', { math: 'total' })],
+    { breakdown: 'to', where: SITE }) },
+  { name: 'App visitors from the site', query: trends([ev('$pageview', { math: 'dau',
+    properties: [prop('$referring_domain', 'cartotaco.com', 'icontains')] })], { from: '-90d' }) },
   // Features
   { name: 'Feature use (weekly)', query: trends(FEATURE_EVENTS.map((e) => ev(e, { math: 'total' })),
     { interval: 'week', from: '-90d' }) },
   { name: 'Funnel: visit → open spot → favorite', query: { kind: 'InsightVizNode', source: {
     kind: 'FunnelsQuery', series: [ev('$pageview'), ev('spot_opened'), ev('favorite_toggled')],
-    dateRange: { date_from: '-30d' }, properties: PROD,
+    dateRange: { date_from: '-30d' }, properties: APP,
     funnelsFilter: { funnelWindowInterval: 1, funnelWindowIntervalUnit: 'day' } } } },
   { name: 'Most opened spots', query: trends([ev('spot_opened', { math: 'total' })],
     { breakdown: 'est_id', display: 'ActionsTable' }) },
