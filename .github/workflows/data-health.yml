@@ -68,6 +68,30 @@ jobs:
               print(f"::warning title=Data health::{counts['error']} error-level findings, see the job summary")
           PY
 
+      - name: Send account counts to PostHog
+        # Feeds the "Accounts" chart (docs/MONITORING.md): PostHog only knows people
+        # who signed in after analytics shipped, so the true total comes from here.
+        # Numbers only; no emails leave the database. Skipped without the key.
+        if: ${{ vars.POSTHOG_PROJECT_KEY != '' }}
+        run: |
+          read -r total confirmed new_7d < <(psql -X -v ON_ERROR_STOP=1 -At -F ' ' -d "$DB_URL" -c "
+            SELECT count(*),
+                   count(*) FILTER (WHERE email_confirmed_at IS NOT NULL),
+                   count(*) FILTER (WHERE created_at > now() - interval '7 days')
+              FROM auth.users;")
+          echo "Accounts: $total total, $confirmed confirmed, $new_7d new this week"
+          jq -n --arg key "$POSTHOG_KEY" --argjson total "$total" --argjson confirmed "$confirmed" --argjson new_7d "$new_7d" \
+            '{api_key: $key, event: "account_counts", distinct_id: "cartotaco-nightly",
+              properties: {total: $total, confirmed: $confirmed, new_7d: $new_7d, env: "production",
+                           "$process_person_profile": false}}' \
+            | curl -sf -X POST "$POSTHOG_HOST/i/v0/e/" -H 'Content-Type: application/json' -d @-
+          echo "### Accounts" >> "$GITHUB_STEP_SUMMARY"
+          echo "**$total** total · $confirmed confirmed · $new_7d new in the last 7 days" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL_PROD }}
+          POSTHOG_KEY: ${{ vars.POSTHOG_PROJECT_KEY }}
+          POSTHOG_HOST: https://us.i.posthog.com
+
       - name: Upload report
         uses: actions/upload-artifact@v4
         with:

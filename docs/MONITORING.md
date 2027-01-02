@@ -14,6 +14,14 @@ concierge event carries the `run_id` that opens its trace.
 
 Without the key nothing is sent: dev, tests and CI stay silent.
 
+The landing page (cartotaco.com, the `cartoTaco_site` repo) reports to the same
+project. Set `PUBLIC_POSTHOG_KEY` (the same `phc_` key) in its Cloudflare Pages
+build variables and redeploy. Its events carry `surface = site`; app events have
+no `surface`, and app charts exclude the site. It sends `$pageview`,
+`$pageleave`, `$autocapture`, `$exception` and `app_link_clicked` (`to`: the app
+path). The two domains don't share a cookie, so a visitor counts once on each and
+there is no cross-domain funnel.
+
 ## What's sent
 
 Every event has an `env` property (`production`, `preview`, `development`).
@@ -33,6 +41,8 @@ Supabase uuid only; signed-out visitors stay anonymous.
 | `trail_started`, `trail_ended` | `trailStore.js` | `stops`, `mode` on end |
 | `compare_added` | `comparisonStore.js` | `est_id` |
 | `summit_created`, `summit_voted` | `/vote` pages | `spots` |
+| `signed_up` | `signUp()` in `authStore.js` | none; an already-registered email doesn't count |
+| `account_counts` | nightly `data-health.yml` (server, no person) | `total`, `confirmed`, `new_7d` from `auth.users`. Needs the repo variable `POSTHOG_PROJECT_KEY` (the public `phc_` key); the step is skipped without it |
 | `concierge_request` | `/api/agent` (server) | `tier`, `intent`, `escalation_reason`, `rules_only` (`budget`/`unavailable`/null), `calls`, `input_tokens`, `output_tokens`, `cost_usd`, `escalated`, `latency_ms`, `kb_misses`, `action_types`, `run_id`, `prompt_version`. No query or reply text |
 | `concierge_feedback` | `/api/agent/feedback` (server) | `score` (0/1), `run_id` |
 
@@ -55,6 +65,12 @@ filtered to `env = production`.
 - Lifecycle: `$pageview`, weekly (new / returning / resurrecting / dormant)
 - Retention: `$pageview` → `$pageview`, weekly
 - Web analytics (its own tab): visitors, session duration, bounce rate, top paths, referrers, devices
+- Total unique users: distinct people since launch. Counts browsers, not humans: two devices or cleared cookies count twice
+- Accounts: total and confirmed, nightly from `auth.users`, the true count including accounts from before analytics
+- Sign-ups per week, and the funnel visit → `signed_up` → `favorite_toggled` (14-day window)
+
+**Landing page**
+- Visitors, referrers, clicks through to the app, and app visitors referred by cartotaco.com
 
 **Features**
 - Trends, total count, one series per feature event above, weekly
